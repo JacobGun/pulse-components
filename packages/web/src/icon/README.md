@@ -50,6 +50,25 @@ import "@m3e/icons/outlined/notifications";
 <m3e-icon variant="outlined" name="notifications"></m3e-icon>
 ```
 
+### Curated Material Symbols in `@pulse/web`
+
+Import each generic Material Symbol explicitly. `@pulse/web/icon` registers the renderer, not icon artwork.
+
+```js
+import "@pulse/web/icon";
+import "@pulse/web/icon/material/home";
+import "@pulse/web/icon/material/fact_check";
+import "@pulse/web/icon/material/palette";
+```
+
+```html
+<m3e-icon name="home"></m3e-icon>
+<m3e-icon name="home" filled></m3e-icon>
+```
+
+The outlined and filled states come from the same icon module and render as SVG without an icon font.
+Use `@pulse/icons` for Pulse-owned, Ascom-specific artwork.
+
 ## 📖 API Reference
 
 ### ⚙️ Attributes
