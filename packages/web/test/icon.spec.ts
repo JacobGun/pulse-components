@@ -1,6 +1,71 @@
+import { fileURLToPath } from "node:url";
+
+import { nodeResolve } from "@rollup/plugin-node-resolve";
+import { rollup } from "rollup";
+
 import { expect, test } from "./fixtures";
 
 test.describe("m3e-icon", () => {
+  test("renders both fill states of each opt-in Material Symbol without a font request", async ({ page }) => {
+    const iconNames = ["home", "fact_check", "palette"];
+    const imports = ["@pulse/web/icon", ...iconNames.map((name) => `@pulse/web/icon/material/${name}`)];
+    const entry = "\0material-icon-consumer";
+    const bundle = await rollup({
+      input: entry,
+      plugins: [
+        {
+          name: "material-icon-consumer",
+          resolveId(id) {
+            if (id === entry) return entry;
+            if (imports.includes(id)) return fileURLToPath(import.meta.resolve(id));
+          },
+          load(id) {
+            if (id === entry) return imports.map((specifier) => `import ${JSON.stringify(specifier)};`).join("\n");
+          },
+        },
+        nodeResolve({ browser: true }),
+      ],
+      onwarn(warning, warn) {
+        if (warning.code === "UNRESOLVED_IMPORT") throw new Error(warning.message);
+        warn(warning);
+      },
+    });
+
+    try {
+      const { output: [script] } = await bundle.generate({ format: "esm" });
+      const requests: string[] = [];
+      await page.route("**/*", (route) => {
+        requests.push(route.request().url());
+        return route.abort();
+      });
+      await page.setContent(
+        iconNames
+          .map(
+            (name) =>
+              `<m3e-icon name="${name}"></m3e-icon><m3e-icon name="${name}" filled aria-label="${name}"></m3e-icon>`,
+          )
+          .join(""),
+      );
+      await page.addScriptTag({ type: "module", content: script.code });
+
+      for (const name of iconNames) {
+        const outlined = page.locator(`m3e-icon[name="${name}"]:not([filled])`);
+        const filled = page.getByRole("img", { name, exact: true });
+        for (const icon of [outlined, filled]) {
+          await expect(icon.locator("svg")).toHaveAttribute("viewBox", "0 -960 960 960");
+          await expect(icon.locator("svg path")).toHaveAttribute("d", /^M.+/i);
+          await expect(icon.locator(".icon")).toHaveCount(0);
+        }
+        await expect(outlined).toHaveAttribute("aria-hidden", "true");
+        await expect(filled).not.toHaveAttribute("aria-hidden", "true");
+        expect(await outlined.locator("path").getAttribute("d")).not.toBe(await filled.locator("path").getAttribute("d"));
+      }
+      expect(requests).toEqual([]);
+    } finally {
+      await bundle.close();
+    }
+  });
+
   test("renders the icon name as a decorative symbol by default", async ({ page, render }) => {
     await render(`<m3e-icon name="home"></m3e-icon>`);
     const icon = page.locator("m3e-icon");

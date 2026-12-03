@@ -1,5 +1,6 @@
 src/
 !dist/src/
+build-material-icons.mjs
 cem.config.mjs
 eslint.config.mjs
 rollup.config.js
